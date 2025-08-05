@@ -1,0 +1,78 @@
+services:
+
+    vote:
+        build: ./vote
+        ports:
+            - "5000:5000"
+        environment:
+            - REDIS_HOST=${REDIS_HOST}
+            - REDIS_PORT=${REDIS_PORT}
+            - DATABASE_HOST=${DATABASE_HOST}
+            - DATABASE_USER=${DATABASE_USER}
+            - DATABASE_PASSWORD=${DATABASE_PASSWORD}
+            - DATABASE_NAME=${DATABASE_NAME}
+        depends_on:
+            redis:
+                condition: service_healthy
+            database:
+                condition: service_healthy
+
+    result:
+        build: ./result
+        ports:
+            - "3000:3000"
+        environment:
+            - APP_PORT=3000
+            - DATABASE_HOST=${DATABASE_HOST}
+            - DATABASE_USER=${DATABASE_USER}
+            - DATABASE_PASSWORD=${DATABASE_PASSWORD}
+            - DATABASE_NAME=${DATABASE_NAME}
+        depends_on:
+            redis:
+                condition: service_healthy
+            database:
+                condition: service_healthy
+
+    worker:
+        build: ./worker    
+        environment:
+            - REDIS_HOST=${REDIS_HOST}
+            - REDIS_PORT=${REDIS_PORT}
+            - DATABASE_HOST=${DATABASE_HOST}
+            - DATABASE_USER=${DATABASE_USER}
+            - DATABASE_PASSWORD=${DATABASE_PASSWORD}
+            - DATABASE_NAME=${DATABASE_NAME}
+        depends_on:
+            redis:
+                condition: service_healthy
+            database:
+                condition: service_healthy
+
+    redis:
+        image: "redis:alpine"
+        ports:
+            - "6379:6379"
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    database:
+        image: "postgres:15-alpine"
+        environment:
+            POSTGRES_USER: ${DATABASE_USER}
+            POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+            POSTGRES_DB: ${DATABASE_NAME}
+        ports:
+            - "5432:5432"
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+volumes:
+    pgdata:
